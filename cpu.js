@@ -1,0 +1,9 @@
+(function(root){const G=typeof module!=='undefined'?require('./engine.js'):root.SkillGame;
+const lines=[];for(let r=0;r<5;r++)for(let c=0;c<5;c++)for(const [dr,dc]of [[0,1],[1,0],[1,1],[1,-1]]){let a=[];for(let k=0;k<4;k++){let y=r+k*dr,x=c+k*dc;if(y<0||y>4||x<0||x>4)break;a.push(y*5+x);}if(a.length===4)lines.push(a);}
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function actions(s,disabled=[]){let a=[],p=s.turn;for(let i=0;i<25;i++){if(!s.board[i])a.push({type:'place',to:i});else{if(s.board[i]===p&&s.skills[p].guard&&!disabled.includes('guard'))a.push({type:'guard',from:i});let type=s.board[i]===p?'move':'push';if(!s.skills[p][type]||disabled.includes(type)||(type==='push'&&s.guard?.cell===i))continue;for(const j of [i-5,i+5,i-1,i+1])if(G.adjacent(i,j)&&!s.board[j])a.push({type,from:i,to:j});}}return a;}
+function score(s,p){if(s.winner)return s.winner===p?1e6:-1e6;if(s.draw)return 0;let v=0;for(const cells of lines){let o=0,x=0;for(const i of cells){if(s.board[i]===p)o++;else if(s.board[i])x++;}if(!x)v+=[0,2,13,90,10000][o];if(!o)v-=[0,2,13,90,10000][x];}for(let i=0;i<25;i++)if(s.board[i])v+=(s.board[i]===p?1:-1)*(4-Math.abs(2-i%5)-Math.abs(2-Math.floor(i/5)))*.3;return v;}
+function choose(s,random,depth,disabled){let as=actions(s,disabled);if(!depth)return as[Math.floor(random()*as.length)];const p=s.turn;let candidates=as.map(a=>{let n=G.act(s,a).state;return{a,n,v:score(n,p),tie:random()};});candidates.sort((a,b)=>b.v-a.v||a.tie-b.tie);let best=-Infinity,chosen;
+for(const c of candidates){let v=c.v;if(depth===2&&!c.n.winner&&!c.n.draw){v=Infinity;for(const a of actions(c.n,disabled)){v=Math.min(v,score(G.act(c.n,a).state,p));if(v<best-1e-8)break;}}if(v>best+1e-8){best=v;chosen=c.a;}}return chosen;}
+
+const api={choose,actions};root.SkillCPU=api;if(typeof module!=='undefined')module.exports=api;})(globalThis);
